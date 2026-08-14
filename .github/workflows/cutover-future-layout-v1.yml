@@ -1,0 +1,38 @@
+name: Cut over rank forecast to future layout v1
+
+on:
+  push:
+    paths:
+      - 'tools/cutover_future_layout_v1.py'
+      - '.github/workflows/cutover-future-layout-v1.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  cutover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify canonical release
+        run: curl --fail --silent --show-error https://raw.githubusercontent.com/ckh3455/APGUJEONG-VIEW/main/releases/future-layout/v1/manifest.json >/dev/null
+      - name: Switch unit asset URLs
+        run: python tools/cutover_future_layout_v1.py
+      - name: Verify v1 URLs
+        run: |
+          test "$(grep -o 'APGUJEONG-VIEW/main/releases/future-layout/v1/' index.html | wc -l)" -ge 3
+          grep -F 'hangang_line_zone2.geojson' index.html
+          grep -F 'hangang_line_zone45.geojson' index.html
+      - name: Commit cutover
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "Use future layout release v1 units"
+            git pull --rebase origin main
+            git push
+          fi
